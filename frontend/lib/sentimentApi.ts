@@ -1,7 +1,9 @@
+import { Client } from '@gradio/client';
+
 export type BackendSentimentLabel = 'Positif' | 'Netral' | 'Negatif';
 
 export interface HealthCheckResponse {
-  status: string;
+  status: 'ready' | 'offline';
   model: string;
   device: string;
 }
@@ -27,7 +29,10 @@ export class SentimentApiError extends Error {
   status?: number;
   isNetworkError: boolean;
 
-  constructor(message: string, options?: { status?: number; isNetworkError?: boolean }) {
+  constructor(
+    message: string,
+    options?: { status?: number; isNetworkError?: boolean }
+  ) {
     super(message);
     this.name = 'SentimentApiError';
     this.status = options?.status;
@@ -35,41 +40,45 @@ export class SentimentApiError extends Error {
   }
 }
 
-export function getApiBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
-  const base = configured || 'http://127.0.0.1:8000';
-  return base.replace(/\/+$/, '');
+const SPACE_ID =
+  process.env.NEXT_PUBLIC_HF_SPACE?.trim() || 'Onic17/dramabox-sentiment-api';
+
+let clientPromise: Promise<Client> | null = null;
+
+function getGradioClient(): Promise<Client> {
+  if (!clientPromise) {
+    clientPromise = Client.connect(SPACE_ID).catch((err) => {
+      clientPromise = null;
+      throw err;
+    });
+  }
+  return clientPromise;
 }
 
 export async function checkBackendHealth(
   signal?: AbortSignal
 ): Promise<HealthCheckResponse> {
-  const baseUrl = getApiBaseUrl();
-
   try {
-    const response = await fetch(`${baseUrl}/`, {
-      method: 'GET',
-      cache: 'no-store',
-      signal,
-    });
+    await getGradioClient();
 
-    if (!response.ok) {
-      throw new SentimentApiError(
-        `Backend mengembalikan status HTTP ${response.status}.`,
-        { status: response.status }
-      );
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
     }
 
-    const data = (await response.json()) as HealthCheckResponse;
-    return data;
+    return {
+      status: 'ready',
+      model: 'Onic17/xlmr-dramabox-sentiment',
+      device: 'huggingface-space',
+    };
   } catch (err) {
-    if (err instanceof SentimentApiError) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    throw new SentimentApiError(
-      `Tidak dapat terhubung ke backend FastAPI di ${baseUrl}. Pastikan server backend sedang berjalan.`,
-      { isNetworkError: true }
-    );
+    return {
+      status: 'offline',
+      model: 'Onic17/xlmr-dramabox-sentiment',
+      device: 'huggingface-space',
+    };
   }
 }
 
@@ -82,46 +91,36 @@ export async function predictSentiment(text: string): Promise<PredictResponse> {
     );
   }
 
-  const baseUrl = getApiBaseUrl();
-
   try {
-    const response = await fetch(`${baseUrl}/predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ text: trimmed }),
-    });
-
-    const payload = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const detail =
-        payload && typeof payload === 'object' && 'detail' in payload && typeof payload.detail === 'string'
-          ? payload.detail
-          : `Permintaan analisis gagal (HTTP ${response.status}).`;
-      throw new SentimentApiError(detail, { status: response.status });
-    }
+    const client = await getGradioClient();
+    const result = await client.predict('/predict', { text: trimmed });
+    const rawFirst = (result.data as unknown[])?.[0];
+    const data =
+      typeof rawFirst === 'string'
+        ? (JSON.parse(rawFirst) as PredictResponse)
+        : (rawFirst as PredictResponse | undefined);
 
     if (
-      !payload ||
-      typeof payload !== 'object' ||
-      typeof payload.score_100 !== 'number' ||
-      typeof payload.sentiment !== 'string' ||
-      !payload.scores
+      !data ||
+      typeof data !== 'object' ||
+      typeof data.score_100 !== 'number' ||
+      typeof data.sentiment !== 'string' ||
+      !data.scores
     ) {
       throw new SentimentApiError(
-        'Format respons dari backend tidak sesuai spesifikasi.'
+        'Format respons dari Hugging Face Space tidak sesuai spesifikasi.'
       );
     }
 
-    return payload as PredictResponse;
+    return data;
   } catch (err) {
     if (err instanceof SentimentApiError) {
       throw err;
     }
+    // Reset cached client so next request retries fresh connection
+    clientPromise = null;
     throw new SentimentApiError(
-      `Backend FastAPI (${baseUrl}) tidak aktif atau tidak dapat dijangkau. Pastikan server sudah berjalan lalu coba lagi.`,
+      `Tidak dapat terhubung ke Hugging Face Space (${SPACE_ID}). Pastikan Space sedang aktif lalu coba lagi.`,
       { isNetworkError: true }
     );
   }
