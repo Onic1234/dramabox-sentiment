@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas-grid: #4338CA;
+  --color-window-border: #181445;
+  --color-light-primary: #2A14B4;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #4338CA;
+  --color-light-on-primary-container: #C1BEFF;
+  --color-light-secondary: #006A61;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #86F2E4;
+  --color-light-on-secondary-container: #006F66;
+  --color-light-tertiary: #5C2F00;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #7D4200;
+  --color-light-on-tertiary-container: #FFB477;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #FCF8FF;
+  --color-light-on-background: #181445;
+  --color-light-surface: #FCF8FF;
+  --color-light-surface-dim: #DAD6FF;
+  --color-light-surface-bright: #FCF8FF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F6F2FF;
+  --color-light-surface-container: #EFEBFF;
+  --color-light-surface-container-high: #E9E5FF;
+  --color-light-surface-container-highest: #E3DFFF;
+  --color-light-on-surface: #181445;
+  --color-light-surface-variant: #E4E0F3;
+  --color-light-on-surface-variant: #464554;
+  --color-light-outline: #777586;
+  --color-light-outline-variant: #C7C4D7;
+
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-headline: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-ubuntu), sans-serif;
+  --font-label: var(--font-space-mono), monospace;
+  --font-mono: var(--font-space-mono), monospace;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+}
+
+.y2k-grid-bg {
+  background-color: #4338CA;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.y2k-window-shadow {
+  box-shadow: 5px 5px 0 #181445;
+}
+
+.y2k-btn-shadow {
+  box-shadow: 3px 3px 0 #181445;
+}
+
+.y2k-btn-shadow:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #181445;
+}
+
+.y2k-btn-shadow:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #181445;
+}
+
+.y2k-inset {
+  box-shadow: inset 2px 2px 0 rgba(24, 20, 69, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .y2k-btn-shadow:hover:not(:disabled),
+  .y2k-btn-shadow:active:not(:disabled) {
+    transform: none;
+  }
+}

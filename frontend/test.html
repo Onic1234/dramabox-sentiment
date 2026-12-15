@@ -1,0 +1,653 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentiOS — Analisis Sentimen &amp; Skor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas-grid': '#4338CA',
+        'window-border': '#181445',
+        'light-primary': '#2A14B4',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4338CA',
+        'light-on-primary-container': '#C1BEFF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#006F66',
+        'light-tertiary': '#5C2F00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#7D4200',
+        'light-on-tertiary-container': '#FFB477',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FCF8FF',
+        'light-on-background': '#181445',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DAD6FF',
+        'light-surface-bright': '#FCF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2FF',
+        'light-surface-container': '#EFEBFF',
+        'light-surface-container-high': '#E9E5FF',
+        'light-surface-container-highest': '#E3DFFF',
+        'light-on-surface': '#181445',
+        'light-surface-variant': '#E4E0F3',
+        'light-on-surface-variant': '#464554',
+        'light-outline': '#777586',
+        'light-outline-variant': '#C7C4D7',
+        'light-inverse-surface': '#2D2A5B',
+        'light-inverse-on-surface': '#F3EEFF',
+        'light-inverse-primary': '#C3C0FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#C3C0FF',
+        'dark-on-primary': '#1F00A4',
+        'dark-primary-container': '#4338CA',
+        'dark-on-primary-container': '#C1BEFF',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#FFB77D',
+        'dark-on-tertiary': '#4D2600',
+        'dark-tertiary-container': '#7D4200',
+        'dark-on-tertiary-container': '#FFB477',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F0B3C',
+        'dark-on-background': '#E3DFFF',
+        'dark-surface': '#0F0B3C',
+        'dark-surface-dim': '#0F0B3C',
+        'dark-surface-bright': '#363364',
+        'dark-surface-container-lowest': '#0A0538',
+        'dark-surface-container-low': '#181445',
+        'dark-surface-container': '#1C1949',
+        'dark-surface-container-high': '#262454',
+        'dark-surface-container-highest': '#312F5F',
+        'dark-on-surface': '#E3DFFF',
+        'dark-surface-variant': '#464554',
+        'dark-on-surface-variant': '#C7C4D7',
+        'dark-outline': '#918FA0',
+        'dark-outline-variant': '#464554',
+        'dark-inverse-surface': '#E3DFFF',
+        'dark-inverse-on-surface': '#2D2A5B',
+        'dark-inverse-primary': '#5148D7',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Ubuntu"', 'sans-serif'],
+        'label': ['"Space Mono"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '400' }],
+        'mono-metric': ['44px', { lineHeight: '48px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-metric-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Space+Mono:wght@400;700&amp;family=Ubuntu:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .y2k-grid-bg {
+      background-color: #4338CA;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .y2k-window-shadow {
+      box-shadow: 5px 5px 0 #181445;
+    }
+    .y2k-btn-shadow {
+      box-shadow: 3px 3px 0 #181445;
+    }
+    .y2k-btn-shadow:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 #181445;
+    }
+    .y2k-btn-shadow:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #181445;
+    }
+    .y2k-inset {
+      box-shadow: inset 2px 2px 0 rgba(24, 20, 69, 0.12);
+    }
+  </style>
+</head>
+<body class="font-body text-light-on-surface bg-light-primary-container">
+
+  <div class="y2k-grid-bg min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top OS Taskbar -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b-2 border-window-border px-gutter-md lg:px-gutter-xl py-gutter-sm">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded border-2 border-window-border bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">query_stats</span>
+          </div>
+          <div class="flex items-baseline gap-gutter-sm">
+            <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">SentiOS</span>
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">v2.4 // ANALYZER</span>
+          </div>
+        </div>
+
+        <nav aria-label="Menu sistem" class="flex flex-wrap items-center gap-gutter-sm">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Mesin sentimen aktif" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container border-2 border-window-border font-label text-label-md text-light-on-surface">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary border border-window-border" aria-hidden="true"></span>
+            <span data-design-text-token="label-md">ENGINE READY</span>
+          </span>
+
+          <button id="copy-report-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="y2k-btn-shadow inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border font-label text-label-lg transition-transform duration-state-change ease-state-change hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">content_copy</span>
+            <span id="copy-report-label" data-design-text-token="label-lg">Salin Laporan</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Desktop Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg lg:py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Page Intro Banner Window -->
+      <section class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md bg-light-surface-container-lowest border-2 border-window-border rounded-md p-gutter-md lg:p-gutter-lg y2k-window-shadow">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">MODUL_01 // ANALISIS TEKS &amp; SKOR REAL-TIME</span>
+          <h1 class="font-headline text-display-lg-mobile lg:text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">
+            Analisis Sentimen &amp; Skor Teks
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-md">
+            Tempelkan ulasan pelanggan, komentar media sosial, atau catatan produk untuk menghitung skor sentimen 0–100 dan mendeteksi frasa pemicu secara instan.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <div class="px-gutter-md py-gutter-sm rounded border-2 border-window-border bg-light-surface-container text-right">
+            <span class="block font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">BAHASA DETEKSI</span>
+            <span class="font-label text-label-lg text-light-primary" data-design-text-token="label-lg">ID / EN AUTO</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2-Column OS Windows Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- LEFT COLUMN (7 cols): Input Analyzer Window -->
+        <section class="lg:col-span-7">
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="y2k-window-shadow rounded-md border-2 border-window-border bg-light-surface-container-lowest overflow-hidden flex flex-col">
+            <!-- OS Window Title Bar (Cyber Teal) -->
+            <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm bg-light-secondary text-light-on-secondary border-b-2 border-window-border">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">terminal</span>
+                <h2 class="font-label text-label-lg" data-design-text-token="label-lg">INPUT_ANALYZER.EXE</h2>
+              </div>
+              <div class="flex items-center gap-gutter-xs" aria-hidden="true">
+                <span class="w-6 h-6 rounded-sm bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border flex items-center justify-center font-label text-label-md">_</span>
+                <span class="w-6 h-6 rounded-sm bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border flex items-center justify-center font-label text-label-md">□</span>
+                <span class="w-6 h-6 rounded-sm bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border flex items-center justify-center font-label text-label-md">×</span>
+              </div>
+            </header>
+
+            <!-- Retro Browser Address Bar -->
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-surface-container border-b-2 border-window-border">
+              <div class="flex items-center gap-gutter-xs" aria-hidden="true">
+                <span class="w-7 h-7 rounded-sm border-2 border-window-border bg-light-surface-container-lowest flex items-center justify-center">
+                  <span class="material-symbols-outlined text-body-md text-light-on-surface">arrow_back</span>
+                </span>
+                <span class="w-7 h-7 rounded-sm border-2 border-window-border bg-light-surface-container-lowest flex items-center justify-center">
+                  <span class="material-symbols-outlined text-body-md text-light-on-surface">arrow_forward</span>
+                </span>
+              </div>
+              <div class="flex-1 px-gutter-md py-gutter-xs rounded-full border-2 border-window-border bg-light-surface-container-lowest font-label text-label-md text-light-on-surface-variant truncate">
+                senti://workspace/input-teks-langsung
+              </div>
+            </div>
+
+            <!-- Window Body -->
+            <div class="p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md">
+
+              <!-- Preset Sample Chips -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">MUAT CONTOH CEPAT:</span>
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <button type="button" data-sample="positif" class="sample-btn px-gutter-md py-gutter-xs rounded-full border-2 border-window-border bg-light-secondary-container text-light-on-secondary-container font-label text-label-md transition-transform duration-state-change hover:-translate-y-0.5">
+                    <span data-design-text-token="label-md">Ulasan Positif</span>
+                  </button>
+                  <button type="button" data-sample="campuran" class="sample-btn px-gutter-md py-gutter-xs rounded-full border-2 border-window-border bg-light-surface-container-high text-light-tertiary font-label text-label-md transition-transform duration-state-change hover:-translate-y-0.5">
+                    <span data-design-text-token="label-md">Ulasan Campuran</span>
+                  </button>
+                  <button type="button" data-sample="negatif" class="sample-btn px-gutter-md py-gutter-xs rounded-full border-2 border-window-border bg-light-error-container text-light-on-error-container font-label text-label-md transition-transform duration-state-change hover:-translate-y-0.5">
+                    <span data-design-text-token="label-md">Komplain Pelanggan</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Textarea Input -->
+              <label for="sentiment-input" class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">TEKS / ULASAN UNTUK DIANALISIS</span>
+                  <span id="char-count" class="font-label text-label-md text-light-on-surface-variant tabular-nums" data-design-text-token="label-md">0 kata • 0 karakter</span>
+                </div>
+                <textarea id="sentiment-input" rows="8" placeholder="Tempelkan ulasan produk, komentar media sosial, atau feedback pelanggan di sini..." class="y2k-inset w-full rounded border-2 border-window-border bg-light-surface-container-low p-gutter-md font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-primary resize-y">Pengiriman paketnya super cepat dan packing sangat rapi! Kualitas bahannya tebal, nyaman dipakai seharian, dan adminnya ramah banget waktu ditanya ukuran. Memang harganya sedikit lebih mahal, tapi sebanding banget sama kualitasnya. Pasti bakal pesan lagi!</textarea>
+              </label>
+
+              <!-- Context Tag Input -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Label Sesi (Opsional)</span>
+                  <input id="session-label" type="text" value="Ulasan Marketplace Q4" class="w-full px-gutter-md py-gutter-sm rounded border-2 border-window-border bg-light-surface-container-lowest text-light-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary">
+                </label>
+                <div class="flex flex-col gap-gutter-xs justify-end">
+                  <div class="px-gutter-md py-gutter-sm rounded border-2 border-window-border bg-light-surface-container flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">MODE SKOR</span>
+                    <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">0–100 + POLARITAS</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Footer -->
+            <footer class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-md lg:px-gutter-lg py-gutter-md bg-light-surface-container-low border-t-2 border-window-border">
+              <button id="clear-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="y2k-btn-shadow inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border font-label text-label-lg transition-transform duration-state-change ease-state-change hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">delete_sweep</span>
+                <span data-design-text-token="label-lg">Bersihkan</span>
+              </button>
+
+              <button id="analyze-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="y2k-btn-shadow inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary border-2 border-window-border font-label text-label-lg transition-transform duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+                <span data-design-text-token="label-lg">Analisis Sentimen</span>
+              </button>
+            </footer>
+          </article>
+        </section>
+
+        <!-- RIGHT COLUMN (5 cols): Score Meter + Keyword Breakdown Windows -->
+        <section class="lg:col-span-5 flex flex-col gap-gutter-lg">
+
+          <!-- Window 1: SCORE_METER.SYS (Electric Indigo Title Bar) -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="y2k-window-shadow rounded-md border-2 border-window-border bg-light-surface-container-lowest overflow-hidden">
+            <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary border-b-2 border-window-border">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">speed</span>
+                <h2 class="font-label text-label-lg" data-design-text-token="label-lg">SCORE_METER.SYS</h2>
+              </div>
+              <span class="font-label text-label-md" data-design-text-token="label-md">LIVE</span>
+            </header>
+
+            <div class="p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md">
+              <!-- Big Score + Classification Badge -->
+              <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b-2 border-light-outline-variant">
+                <div class="flex items-baseline gap-gutter-xs">
+                  <span id="score-value" class="font-mono text-mono-metric-mobile lg:text-mono-metric text-light-on-surface tabular-nums" data-design-text-token="mono-metric">86</span>
+                  <span class="font-label text-label-lg text-light-on-surface-variant tabular-nums" data-design-text-token="label-lg">/100</span>
+                </div>
+
+                <div class="flex flex-col items-end gap-gutter-xs">
+                  <span id="sentiment-badge" data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-window-border font-label text-label-md">
+                    <span id="sentiment-badge-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">sentiment_satisfied</span>
+                    <span id="sentiment-badge-text" data-design-text-token="label-md">POSITIF</span>
+                  </span>
+                  <span id="polarity-index" class="font-label text-label-md text-light-on-surface-variant tabular-nums" data-design-text-token="label-md">Polaritas: +0.72</span>
+                </div>
+              </div>
+
+              <!-- Y2K Segmented Progress Bar -->
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">SKALA SEGMEN</span>
+                  <span id="confidence-text" class="font-label text-label-md text-light-on-surface tabular-nums" data-design-text-token="label-md">Keyakinan: 94%</span>
+                </div>
+                <div id="segmented-meter" class="grid grid-cols-10 gap-1 p-gutter-xs rounded border-2 border-window-border bg-light-surface-container-low" aria-label="Meteran skor sentimen">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+
+              <!-- 3-Row Polarity Distribution -->
+              <div class="flex flex-col gap-gutter-sm pt-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-label text-label-md text-light-on-surface w-20" data-design-text-token="label-md">Positif</span>
+                  <div class="flex-1 h-3.5 rounded-full border-2 border-window-border bg-light-surface-container overflow-hidden">
+                    <div id="bar-pos" class="h-full bg-light-secondary transition-all duration-surface-enter" style="width: 74%;"></div>
+                  </div>
+                  <span id="pct-pos" class="font-label text-label-md text-light-on-surface tabular-nums w-10 text-right" data-design-text-token="label-md">74%</span>
+                </div>
+
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-label text-label-md text-light-on-surface w-20" data-design-text-token="label-md">Netral</span>
+                  <div class="flex-1 h-3.5 rounded-full border-2 border-window-border bg-light-surface-container overflow-hidden">
+                    <div id="bar-neu" class="h-full bg-light-tertiary-container transition-all duration-surface-enter" style="width: 18%;"></div>
+                  </div>
+                  <span id="pct-neu" class="font-label text-label-md text-light-on-surface tabular-nums w-10 text-right" data-design-text-token="label-md">18%</span>
+                </div>
+
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-label text-label-md text-light-on-surface w-20" data-design-text-token="label-md">Negatif</span>
+                  <div class="flex-1 h-3.5 rounded-full border-2 border-window-border bg-light-surface-container overflow-hidden">
+                    <div id="bar-neg" class="h-full bg-light-error transition-all duration-surface-enter" style="width: 8%;"></div>
+                  </div>
+                  <span id="pct-neg" class="font-label text-label-md text-light-on-surface tabular-nums w-10 text-right" data-design-text-token="label-md">8%</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Window 2: KEYWORDS_SCAN.DAT (Solar Amber / Tertiary Title Bar) -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="y2k-window-shadow rounded-md border-2 border-window-border bg-light-surface-container-lowest overflow-hidden">
+            <header class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm bg-light-tertiary text-light-on-tertiary border-b-2 border-window-border">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">sell</span>
+                <h2 class="font-label text-label-lg" data-design-text-token="label-lg">KEYWORDS_SCAN.DAT</h2>
+              </div>
+              <span id="keyword-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container-lowest text-light-on-surface border-2 border-window-border font-label text-label-md tabular-nums">
+                <span data-design-text-token="label-md">5</span>
+              </span>
+            </header>
+
+            <div class="p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">KATA KUNCI TERDETEKSI</span>
+                <div id="keywords-container" class="flex flex-wrap gap-gutter-sm">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <div class="p-gutter-md rounded border-2 border-window-border bg-light-surface-container-low flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">RINGKASAN NADA</span>
+                <p id="tone-summary" class="font-body text-body-md text-light-on-surface text-pretty" data-design-text-token="body-md">
+                  Nada ulasan dominan puas dan antusias terhadap kecepatan pengiriman serta kualitas produk, dengan sedikit catatan soal harga.
+                </p>
+              </div>
+            </div>
+          </article>
+
+        </section>
+      </div>
+    </main>
+
+    <!-- Retro OS Bottom Status Bar -->
+    <footer class="bg-light-surface-container-lowest border-t-2 border-window-border px-gutter-md lg:px-gutter-xl py-gutter-sm">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-sm font-label text-label-md text-light-on-surface-variant">
+        <span data-design-text-token="label-md">SentiOS // Sentiment Scoring System</span>
+        <span class="tabular-nums" data-design-text-token="label-md">STATUS: ONLINE • SKALA 0–100</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const SAMPLES = {
+        positif: "Pengiriman paketnya super cepat dan packing sangat rapi! Kualitas bahannya tebal, nyaman dipakai seharian, dan adminnya ramah banget waktu ditanya ukuran. Memang harganya sedikit lebih mahal, tapi sebanding banget sama kualitasnya. Pasti bakal pesan lagi!",
+        campuran: "Desain tampilannya estetik dan fitur utamanya berjalan cukup lancar. Namun proses loginnya agak lambat di jaringan seluler dan beberapa tombol terasa kurang responsif saat dibuka pertama kali.",
+        negatif: "Sangat kecewa dengan pesanan kali ini. Barang datang terlambat tiga hari, kotaknya penyok, dan warna yang dikirim tidak sesuai foto. Sudah hubungi CS tapi responnya lambat dan tidak membantu sama sekali."
+      };
+
+      const POSITIVE_WORDS = {
+        "cepat": 12, "rapi": 10, "nyaman": 12, "ramah": 10, "sebanding": 10,
+        "bagus": 12, "keren": 11, "estetik": 11, "lancar": 10, "puas": 14,
+        "mantap": 13, "tebal": 8, "berkualitas": 12, "kualitas": 8, "suka": 10,
+        "terbaik": 14, "membantu": 9, "rekomendasi": 12, "pesan lagi": 12,
+        "good": 10, "great": 12, "fast": 10, "love": 14, "amazing": 14
+      };
+
+      const NEGATIVE_WORDS = {
+        "kecewa": -16, "terlambat": -12, "lambat": -12, "penyok": -13, "rusak": -16,
+        "mahal": -7, "kurang": -8, "tidak sesuai": -15, "tidak membantu": -15,
+        "buruk": -15, "jelek": -14, "error": -12, "gagal": -14, "susah": -10,
+        "ribet": -10, "bad": -12, "slow": -10, "broken": -15, "worst": -18
+      };
+
+      const inputEl = document.getElementById("sentiment-input");
+      const charCountEl = document.getElementById("char-count");
+      const scoreValueEl = document.getElementById("score-value");
+      const polarityEl = document.getElementById("polarity-index");
+      const confidenceEl = document.getElementById("confidence-text");
+      const badgeEl = document.getElementById("sentiment-badge");
+      const badgeIconEl = document.getElementById("sentiment-badge-icon");
+      const badgeTextEl = document.getElementById("sentiment-badge-text");
+      const meterEl = document.getElementById("segmented-meter");
+      const barPosEl = document.getElementById("bar-pos");
+      const barNeuEl = document.getElementById("bar-neu");
+      const barNegEl = document.getElementById("bar-neg");
+      const pctPosEl = document.getElementById("pct-pos");
+      const pctNeuEl = document.getElementById("pct-neu");
+      const pctNegEl = document.getElementById("pct-neg");
+      const keywordsEl = document.getElementById("keywords-container");
+      const keywordCountEl = document.getElementById("keyword-count-badge");
+      const toneSummaryEl = document.getElementById("tone-summary");
+      const analyzeBtn = document.getElementById("analyze-btn");
+      const clearBtn = document.getElementById("clear-btn");
+      const copyBtn = document.getElementById("copy-report-btn");
+      const copyLabel = document.getElementById("copy-report-label");
+
+      function updateWordCount() {
+        const text = inputEl.value.trim();
+        const words = text ? text.split(/\s+/).length : 0;
+        const chars = inputEl.value.length;
+        charCountEl.textContent = words + " kata • " + chars + " karakter";
+      }
+
+      function renderSegments(score, category) {
+        const totalSegments = 10;
+        const filled = Math.max(0, Math.min(totalSegments, Math.round(score / 10)));
+        meterEl.innerHTML = "";
+        for (let i = 0; i < totalSegments; i++) {
+          const seg = document.createElement("div");
+          let fillClass = "bg-light-surface-container-lowest";
+          if (i < filled) {
+            if (category === "POSITIF") fillClass = "bg-light-secondary";
+            else if (category === "NETRAL") fillClass = "bg-light-tertiary-container";
+            else fillClass = "bg-light-error";
+          }
+          seg.className = "h-6 rounded-sm border-2 border-window-border " + fillClass;
+          meterEl.appendChild(seg);
+        }
+      }
+
+      function analyzeText() {
+        updateWordCount();
+        const raw = inputEl.value.trim();
+        const lower = raw.toLowerCase();
+
+        if (!raw) {
+          scoreValueEl.textContent = "0";
+          polarityEl.textContent = "Polaritas: 0.00";
+          confidenceEl.textContent = "Keyakinan: —";
+          badgeEl.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high text-light-on-surface border-2 border-window-border font-label text-label-md";
+          badgeIconEl.textContent = "hourglass_empty";
+          badgeTextEl.textContent = "MENUNGGU";
+          renderSegments(0, "NETRAL");
+          barPosEl.style.width = "0%";
+          barNeuEl.style.width = "100%";
+          barNegEl.style.width = "0%";
+          pctPosEl.textContent = "0%";
+          pctNeuEl.textContent = "100%";
+          pctNegEl.textContent = "0%";
+          keywordsEl.innerHTML = '<span class="font-body text-body-md text-light-on-surface-variant">Masukkan teks untuk mendeteksi frasa sentimen.</span>';
+          keywordCountEl.querySelector("span").textContent = "0";
+          toneSummaryEl.textContent = "Belum ada teks yang dianalisis. Ketik atau pilih salah satu contoh di panel kiri.";
+          return;
+        }
+
+        let posPoints = 0;
+        let negPoints = 0;
+        const found = [];
+
+        Object.keys(POSITIVE_WORDS).forEach(function (kw) {
+          if (lower.includes(kw)) {
+            const val = POSITIVE_WORDS[kw];
+            posPoints += val;
+            found.push({ word: kw, val: val });
+          }
+        });
+
+        Object.keys(NEGATIVE_WORDS).forEach(function (kw) {
+          if (lower.includes(kw)) {
+            const val = NEGATIVE_WORDS[kw];
+            negPoints += Math.abs(val);
+            found.push({ word: kw, val: val });
+          }
+        });
+
+        let score = 50 + posPoints - negPoints;
+        score = Math.max(4, Math.min(98, score));
+
+        const polarity = ((score - 50) / 50).toFixed(2);
+        const polarityStr = (polarity > 0 ? "+" : "") + polarity;
+        const confidence = Math.min(98, 72 + found.length * 4);
+
+        let category = "NETRAL";
+        if (score >= 65) category = "POSITIF";
+        else if (score <= 40) category = "NEGATIF";
+
+        const totalWeight = posPoints + negPoints + 12;
+        const posPct = Math.round((posPoints / totalWeight) * 100);
+        const negPct = Math.round((negPoints / totalWeight) * 100);
+        const neuPct = Math.max(0, 100 - posPct - negPct);
+
+        scoreValueEl.textContent = String(score);
+        polarityEl.textContent = "Polaritas: " + polarityStr;
+        confidenceEl.textContent = "Keyakinan: " + confidence + "%";
+
+        if (category === "POSITIF") {
+          badgeEl.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container border-2 border-window-border font-label text-label-md";
+          badgeIconEl.textContent = "sentiment_satisfied";
+          badgeTextEl.textContent = "POSITIF";
+          toneSummaryEl.textContent = "Nada teks dominan positif dan puas. Kata kunci pujian muncul konsisten dan mendorong skor ke zona tinggi.";
+        } else if (category === "NETRAL") {
+          badgeEl.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high text-light-tertiary border-2 border-window-border font-label text-label-md";
+          badgeIconEl.textContent = "sentiment_neutral";
+          badgeTextEl.textContent = "NETRAL";
+          toneSummaryEl.textContent = "Nada teks cenderung seimbang atau campuran antara apresiasi dan catatan perbaikan.";
+        } else {
+          badgeEl.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container border-2 border-window-border font-label text-label-md";
+          badgeIconEl.textContent = "sentiment_dissatisfied";
+          badgeTextEl.textContent = "NEGATIF";
+          toneSummaryEl.textContent = "Nada teks menunjukkan ketidakpuasan yang jelas. Disarankan tindak lanjut cepat pada keluhan utama.";
+        }
+
+        renderSegments(score, category);
+
+        barPosEl.style.width = posPct + "%";
+        barNeuEl.style.width = neuPct + "%";
+        barNegEl.style.width = negPct + "%";
+        pctPosEl.textContent = posPct + "%";
+        pctNeuEl.textContent = neuPct + "%";
+        pctNegEl.textContent = negPct + "%";
+
+        keywordsEl.innerHTML = "";
+        const topKeywords = found.slice(0, 8);
+        keywordCountEl.querySelector("span").textContent = String(topKeywords.length);
+
+        if (topKeywords.length === 0) {
+          keywordsEl.innerHTML = '<span class="font-body text-body-md text-light-on-surface-variant">Tidak ada frasa ekstrem terdeteksi; teks bersifat informatif.</span>';
+        } else {
+          topKeywords.forEach(function (item) {
+            const chip = document.createElement("span");
+            const isPos = item.val > 0;
+            chip.className = "inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border-2 border-window-border font-label text-label-md " +
+              (isPos
+                ? "bg-light-secondary-container text-light-on-secondary-container"
+                : "bg-light-error-container text-light-on-error-container");
+            chip.textContent = item.word + " (" + (isPos ? "+" : "") + item.val + ")";
+            keywordsEl.appendChild(chip);
+          });
+        }
+      }
+
+      document.querySelectorAll(".sample-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const key = btn.getAttribute("data-sample");
+          if (SAMPLES[key]) {
+            inputEl.value = SAMPLES[key];
+            analyzeText();
+          }
+        });
+      });
+
+      inputEl.addEventListener("input", analyzeText);
+      analyzeBtn.addEventListener("click", analyzeText);
+      clearBtn.addEventListener("click", function () {
+        inputEl.value = "";
+        analyzeText();
+        inputEl.focus();
+      });
+
+      copyBtn.addEventListener("click", function () {
+        const summary = "SentiOS Report — Skor: " + scoreValueEl.textContent + "/100 (" + badgeTextEl.textContent + ") | " + polarityEl.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(summary).catch(function () {});
+        }
+        copyLabel.textContent = "Tersalin!";
+        setTimeout(function () {
+          copyLabel.textContent = "Salin Laporan";
+        }, 1500);
+      });
+
+      analyzeText();
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,22 @@
+# Python / Backend
+backend/venv/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Environment & Secrets
+.env
+.env.*
+
+# Archives & OS files
+*.zip
+.DS_Store
+Thumbs.db
