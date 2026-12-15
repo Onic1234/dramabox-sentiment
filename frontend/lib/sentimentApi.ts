@@ -1,11 +1,7 @@
-import { Client } from '@gradio/client';
-
 export type BackendSentimentLabel = 'Positif' | 'Netral' | 'Negatif';
 
 export interface HealthCheckResponse {
   status: 'ready' | 'offline';
-  model: string;
-  device: string;
 }
 
 export interface PredictResponse {
@@ -40,51 +36,33 @@ export class SentimentApiError extends Error {
   }
 }
 
-const DEFAULT_SPACE_URL = 'https://onic17-dramabox-sentiment-api.hf.space';
-const CONFIGURED_SPACE = process.env.NEXT_PUBLIC_HF_SPACE?.trim();
-const SPACE_URL =
-  CONFIGURED_SPACE && /^https?:\/\//i.test(CONFIGURED_SPACE)
-    ? CONFIGURED_SPACE.replace(/\/+$/, '')
-    : DEFAULT_SPACE_URL;
-
-let clientPromise: Promise<Client> | null = null;
-
-function getGradioClient(): Promise<Client> {
-  if (!clientPromise) {
-    clientPromise = Client.connect(SPACE_URL).catch((err) => {
-      clientPromise = null;
-      throw err;
-    });
-  }
-  return clientPromise;
-}
-
 export async function checkBackendHealth(
   signal?: AbortSignal
 ): Promise<HealthCheckResponse> {
   try {
-    await getGradioClient();
+    const response = await fetch('/api/health', {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    });
 
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+    if (!response.ok) {
+      return { status: 'offline' };
     }
 
+    const data = (await response.json()) as Partial<HealthCheckResponse>;
     return {
-      status: 'ready',
-      model: 'Onic17/xlmr-dramabox-sentiment',
-      device: 'huggingface-space',
+      status: data?.status === 'ready' ? 'ready' : 'offline',
     };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    return {
-      status: 'offline',
-      model: 'Onic17/xlmr-dramabox-sentiment',
-      device: 'huggingface-space',
-    };
+    return { status: 'offline' };
   }
 }
+
+export const checkHealth = checkBackendHealth;
 
 export async function predictSentiment(text: string): Promise<PredictResponse> {
   const trimmed = text.trim();
@@ -96,36 +74,53 @@ export async function predictSentiment(text: string): Promise<PredictResponse> {
   }
 
   try {
-    const client = await getGradioClient();
-    const result = await client.predict('/predict', { text: trimmed });
-    const rawFirst = (result.data as unknown[])?.[0];
-    const data =
-      typeof rawFirst === 'string'
-        ? (JSON.parse(rawFirst) as PredictResponse)
-        : (rawFirst as PredictResponse | undefined);
+    const response = await fetch('/api/predict', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: trimmed }),
+    });
+
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const message =
+        payload &&
+        typeof payload === 'object' &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : `Permintaan analisis gagal (HTTP ${response.status}).`;
+
+      throw new SentimentApiError(message, {
+        status: response.status,
+        isNetworkError: response.status >= 500,
+      });
+    }
 
     if (
-      !data ||
-      typeof data !== 'object' ||
-      typeof data.score_100 !== 'number' ||
-      typeof data.sentiment !== 'string' ||
-      !data.scores
+      !payload ||
+      typeof payload !== 'object' ||
+      typeof payload.score_100 !== 'number' ||
+      typeof payload.sentiment !== 'string' ||
+      !payload.scores
     ) {
       throw new SentimentApiError(
-        'Format respons dari Hugging Face Space tidak sesuai spesifikasi.'
+        'Format respons dari layanan analisis tidak sesuai spesifikasi.'
       );
     }
 
-    return data;
+    return payload as PredictResponse;
   } catch (err) {
     if (err instanceof SentimentApiError) {
       throw err;
     }
-    // Reset cached client so next request retries fresh connection
-    clientPromise = null;
     throw new SentimentApiError(
-      `Tidak dapat terhubung ke Hugging Face Space (${SPACE_URL}). Pastikan Space sedang aktif lalu coba lagi.`,
+      'Tidak dapat terhubung ke layanan analisis sentimen. Periksa koneksi Anda lalu coba lagi.',
       { isNetworkError: true }
     );
   }
 }
+
+export const analyzeSentiment = predictSentiment;
