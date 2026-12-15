@@ -40,14 +40,18 @@ export class SentimentApiError extends Error {
   }
 }
 
-const SPACE_ID =
-  process.env.NEXT_PUBLIC_HF_SPACE?.trim() || 'Onic17/dramabox-sentiment-api';
+const DEFAULT_SPACE_URL = 'https://onic17-dramabox-sentiment-api.hf.space';
+const CONFIGURED_SPACE = process.env.NEXT_PUBLIC_HF_SPACE?.trim();
+const SPACE_URL =
+  CONFIGURED_SPACE && /^https?:\/\//i.test(CONFIGURED_SPACE)
+    ? CONFIGURED_SPACE.replace(/\/+$/, '')
+    : DEFAULT_SPACE_URL;
 
 let clientPromise: Promise<Client> | null = null;
 
 function getGradioClient(): Promise<Client> {
   if (!clientPromise) {
-    clientPromise = Client.connect(SPACE_ID).catch((err) => {
+    clientPromise = Client.connect(SPACE_URL).catch((err) => {
       clientPromise = null;
       throw err;
     });
@@ -120,7 +124,7 @@ export async function predictSentiment(text: string): Promise<PredictResponse> {
     // Reset cached client so next request retries fresh connection
     clientPromise = null;
     throw new SentimentApiError(
-      `Tidak dapat terhubung ke Hugging Face Space (${SPACE_ID}). Pastikan Space sedang aktif lalu coba lagi.`,
+      `Tidak dapat terhubung ke Hugging Face Space (${SPACE_URL}). Pastikan Space sedang aktif lalu coba lagi.`,
       { isNetworkError: true }
     );
   }
