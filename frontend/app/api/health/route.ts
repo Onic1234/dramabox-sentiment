@@ -1,16 +1,22 @@
 import { NextResponse } from 'next/server';
-import { Client } from '@gradio/client';
 
 export const maxDuration = 60;
 
-const SPACE_URL = 'https://onic17-dramabox-sentiment-api.hf.space';
-
 export async function GET() {
+  const url = process.env.BACKEND_URL?.trim().replace(/\/+$/, '');
+  if (!url) return NextResponse.json({ status: 'offline' }, { status: 503 });
   try {
-    await Client.connect(SPACE_URL);
+    const response = await fetch(url + '/', {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok || (await response.json()).status !== 'ready') {
+      return NextResponse.json({ status: 'offline' }, { status: 503 });
+    }
     return NextResponse.json({ status: 'ready' }, { status: 200 });
   } catch (err) {
-    console.error('Health check failed for HF Space:', err);
+    console.error('FastAPI health check failed:', err);
     return NextResponse.json({ status: 'offline' }, { status: 503 });
   }
 }

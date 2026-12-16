@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Client } from '@gradio/client';
 
 export const maxDuration = 60;
-
-const SPACE_URL = 'https://onic17-dramabox-sentiment-api.hf.space';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,26 +14,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const client = await Client.connect(SPACE_URL);
-    const result = await client.predict('/predict', { text });
-    const rawFirst = (result.data as unknown[])?.[0];
-    const data =
-      typeof rawFirst === 'string' ? JSON.parse(rawFirst) : rawFirst;
+    const url = process.env.BACKEND_URL?.trim().replace(/\/+$/, '');
+    if (!url) {
+      return NextResponse.json(
+        { error: 'BACKEND_URL belum diatur di Vercel.' },
+        { status: 503 }
+      );
+    }
+    const response = await fetch(url + '/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(50000),
+    });
+    if (!response.ok) throw new Error(`FastAPI HTTP ${response.status}`);
+    const data = await response.json();
 
     if (!data || typeof data !== 'object') {
       return NextResponse.json(
-        { error: 'Format respons dari Hugging Face Space tidak valid.' },
+        { error: 'Format respons FastAPI tidak valid.' },
         { status: 502 }
       );
     }
 
     return NextResponse.json(data, { status: 200 });
   } catch (err) {
-    console.error('Prediction failed for HF Space:', err);
+    console.error('FastAPI prediction failed:', err);
     return NextResponse.json(
       {
         error:
-          'Gagal terhubung ke Hugging Face Space. Pastikan Space sedang aktif lalu coba lagi.',
+          'Analisis gagal. Pastikan Codespace aktif, model siap, dan port 8000 dapat diakses.',
       },
       { status: 502 }
     );
