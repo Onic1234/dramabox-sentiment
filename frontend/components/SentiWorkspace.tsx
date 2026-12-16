@@ -246,8 +246,8 @@ export default function SentiWorkspace() {
         : '-';
     const report = [
       `SentiOS Report — ${sessionLabel || 'Analisis Umum'}`,
-      `Skor: ${result.score}/100 (${result.category}) | Polaritas: ${polarityStr} | Keyakinan: ${result.confidence}%`,
-      `Distribusi: Positif ${result.distribution.positive}% · Netral ${result.distribution.neutral}% · Negatif ${result.distribution.negative}%`,
+      `Skor: ${result.score}/100 (${result.category}) | Polaritas: ${polarityStr} | ${result.category === 'Netral' ? 'Keseimbangan' : 'Keyakinan'}: ${result.confidence}%`,
+      `Bobot relatif: Positif ${result.distribution.positive}% · Netral ${result.distribution.neutral}% · Negatif ${result.distribution.negative}%`,
       `Kata Kunci: ${kwList}`,
       `Ringkasan: ${result.toneSummary}`,
     ].join('\n');

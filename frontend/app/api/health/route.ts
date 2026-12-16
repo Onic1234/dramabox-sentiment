@@ -1,8 +1,10 @@
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 
 export const maxDuration = 60;
 
 export async function GET() {
+  // Wait for a real request before probing FastAPI, outside the error handler.
+  await connection();
   const url = process.env.BACKEND_URL?.trim().replace(/\/+$/, '');
   if (!url) return NextResponse.json({ status: 'offline' }, { status: 503 });
   try {

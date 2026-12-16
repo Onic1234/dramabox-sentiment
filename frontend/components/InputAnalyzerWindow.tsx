@@ -164,39 +164,27 @@ export default function InputAnalyzerWindow({
                 MUAT CONTOH CEPAT:
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSelectSample('positif')}
-                  className={`px-4 py-1 rounded-full border-2 border-window-border bg-light-secondary-container text-light-on-secondary-container font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold transition-transform duration-100 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    text === SAMPLES.positif.text
-                      ? 'ring-2 ring-window-border ring-offset-1'
-                      : ''
-                  }`}
-                >
-                  {SAMPLES.positif.label}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectSample('campuran')}
-                  className={`px-4 py-1 rounded-full border-2 border-window-border bg-light-surface-container-high text-light-tertiary font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold transition-transform duration-100 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    text === SAMPLES.campuran.text
-                      ? 'ring-2 ring-window-border ring-offset-1'
-                      : ''
-                  }`}
-                >
-                  {SAMPLES.campuran.label}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectSample('negatif')}
-                  className={`px-4 py-1 rounded-full border-2 border-window-border bg-light-error-container text-light-on-error-container font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold transition-transform duration-100 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    text === SAMPLES.negatif.text
-                      ? 'ring-2 ring-window-border ring-offset-1'
-                      : ''
-                  }`}
-                >
-                  {SAMPLES.negatif.label}
-                </button>
+                {(['positif', 'netral', 'campuran', 'negatif'] as const).map((key) => {
+                  const sample = SAMPLES[key];
+                  const selected = text === sample.text;
+                  const colors = {
+                    positif: 'bg-light-secondary-container text-light-on-secondary-container',
+                    netral: 'bg-light-surface-container-high text-light-on-surface',
+                    campuran: 'bg-light-surface-container-high text-light-tertiary',
+                    negatif: 'bg-light-error-container text-light-on-error-container',
+                  };
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => onSelectSample(key)}
+                      className={`px-4 py-1 rounded-full border-2 border-window-border ${colors[key]} font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold transition-transform duration-100 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0 ${selected ? 'ring-2 ring-window-border ring-offset-1' : ''}`}
+                    >
+                      {sample.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -120,7 +120,7 @@ export default function ScoreMeterWindow({
               SKALA SEGMEN
             </span>
             <span className="font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface tabular-nums">
-              Keyakinan: {category === 'Menunggu' ? '—' : `${confidence}%`}
+              {category === 'Netral' ? 'Keseimbangan' : 'Keyakinan'}: {category === 'Menunggu' ? '—' : `${confidence}%`}
             </span>
           </div>
 
@@ -145,7 +145,10 @@ export default function ScoreMeterWindow({
           </div>
         </div>
 
-        {/* 3-Row Polarity Distribution */}
+        <p className="text-xs leading-5 text-light-on-surface-variant">
+          XLM-R menilai positif dan negatif. Jika keduanya di bawah 75%, aplikasi
+          memberi label Netral. Ketiga batang menunjukkan bobot yang dinormalisasi.
+        </p>
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-[12px] leading-[16px] tracking-[0.3px] font-bold text-light-on-surface w-20 shrink-0">

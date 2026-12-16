@@ -25,7 +25,7 @@ export interface SentimentResult {
   source: 'pending' | 'api';
 }
 
-export type SampleKey = 'positif' | 'campuran' | 'negatif';
+export type SampleKey = 'positif' | 'netral' | 'campuran' | 'negatif';
 
 export interface HistoryEntry {
   id: string;
@@ -42,17 +42,22 @@ export const SAMPLES: Record<
   { label: string; text: string; sessionLabel: string }
 > = {
   positif: {
-    label: 'Ulasan Positif',
+    label: 'Positif',
     sessionLabel: DEFAULT_SESSION_LABEL,
     text: 'Aplikasinya bagus banget, dramanya seru dan gambarnya jernih! Very good, bikin nagih nonton tiap malam.',
   },
+  netral: {
+    label: 'Netral',
+    sessionLabel: DEFAULT_SESSION_LABEL,
+    text: 'Saya nonton drama pendek di DramaBox. Lanjut nonton pakai koin.',
+  },
   campuran: {
-    label: 'Ulasan Campuran / Netral',
+    label: 'Campuran',
     sessionLabel: DEFAULT_SESSION_LABEL,
     text: 'Ceritanya lumayan menarik dan aktingnya oke, tapi iklannya tolong dikurangi sedikit biar makin nyaman.',
   },
   negatif: {
-    label: 'Komplain / Negatif',
+    label: 'Negatif',
     sessionLabel: DEFAULT_SESSION_LABEL,
     text: 'Kebanyakan iklan, baru nonton 10 detik langsung disuruh bayar koin mahal banget. Not recommended!',
   },
@@ -215,18 +220,13 @@ export function buildSentimentResultFromApi(
   data: PredictResponse
 ): SentimentResult {
   const keywords = scanDramaboxKeywords(data.text);
-  const topWord = keywords[0]?.word;
-
-  let toneSummary = `Model XLM-R mengklasifikasikan ulasan ini sebagai Netral (keyakinan ${data.confidence}%), mencerminkan nada seimbang atau campuran antara pujian dan catatan perbaikan.`;
-
-  if (data.sentiment === 'Positif') {
-    toneSummary = topWord
-      ? `Model XLM-R mendeteksi sentimen Positif dengan keyakinan ${data.confidence}%. Sinyal kata kunci dominan meliputi "${topWord}".`
-      : `Model XLM-R mendeteksi sentimen Positif dengan tingkat keyakinan ${data.confidence}%.`;
-  } else if (data.sentiment === 'Negatif') {
-    toneSummary = topWord
-      ? `Model XLM-R mendeteksi sentimen Negatif dengan keyakinan ${data.confidence}%. Keluhan terindikasi terkait "${topWord}".`
-      : `Model XLM-R mendeteksi sentimen Negatif dengan tingkat keyakinan ${data.confidence}%.`;
+  const positive = keywords.find((item) => item.val > 0);
+  const negative = keywords.find((item) => item.val < 0);
+  let toneSummary = data.sentiment === 'Netral'
+    ? 'Ulasan diberi label Netral karena skor positif dan negatif dari XLM-R sama-sama di bawah 75%.'
+    : `XLM-R menilai keseluruhan ulasan sebagai ${data.sentiment} dengan skor model ${data.confidence}%.`;
+  if (positive && negative) {
+    toneSummary += ` Kamus kata kunci menemukan sinyal positif pada "${positive.word}" dan negatif pada "${negative.word}". Hasil keseluruhan mengikuti model.`;
   }
 
   return {
