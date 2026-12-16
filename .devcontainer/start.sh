@@ -18,8 +18,18 @@ ready() {
     grep -Eq '"status"[[:space:]]*:[[:space:]]*"ready"'
 }
 
+on_ready() {
+  echo "FastAPI siap di port 8000."
+  # Jangan ubah pilihan privasi saat editor tersambung kembali.
+  if [[ "$1" == start && -n "${CODESPACE_NAME:-}" &&
+        "$(git config --local --get dramabox.publicCodespace || true)" == "$CODESPACE_NAME" ]]; then
+    bash .devcontainer/public-port.sh 9>&- ||
+      echo "Gagal membuka port otomatis. FastAPI tetap aktif. Cek Ports > 8000 > Port Visibility."
+  fi
+}
+
 if ready; then
-  echo "FastAPI sudah siap di port 8000."
+  on_ready "${1:-manual}"
   exit 0
 fi
 
@@ -52,7 +62,7 @@ for ((i=0; i<120; i++)); do
     exit 1
   fi
   if ready; then
-    echo "FastAPI siap di port 8000."
+    on_ready "${1:-manual}"
     exit 0
   fi
   sleep 1
