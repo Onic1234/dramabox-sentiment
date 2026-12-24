@@ -65,6 +65,10 @@ class ReviewInput(BaseModel):
     text: str
 
 
+class BatchTextsInput(BaseModel):
+    texts: List[str]
+
+
 def format_prediction(text: str, prob_neg: float, prob_pos: float) -> dict:
     raw_neu = 1.0 - abs(prob_pos - prob_neg)
     total = prob_pos + prob_neg + raw_neu
@@ -147,10 +151,50 @@ def _read_csv_flexible(content: bytes) -> pd.DataFrame:
     raise last_exc or ValueError("File CSV tidak dapat dibaca.")
 
 
+def _predict_texts_sync(texts: List[str]) -> List[dict]:
+    cleaned = [str(t).strip() for t in texts if str(t).strip()]
+    if not cleaned:
+        return []
+    if len(cleaned) > 128:
+        raise HTTPException(
+            status_code=400,
+            detail="Maksimal 128 teks per permintaan pada /predict-batch-texts.",
+        )
+
+    batch_size = 32
+    results = []
+    for start in range(0, len(cleaned), batch_size):
+        chunk = cleaned[start : start + batch_size]
+        inputs = tokenizer(
+            chunk,
+            return_tensors="pt",
+            truncation=True,
+            max_length=128,
+            padding=True,
+        ).to(device)
+
+        with torch.no_grad():
+            outputs = model(**inputs)
+            probs_batch = F.softmax(outputs.logits, dim=-1).cpu().tolist()
+
+        for txt, probs in zip(chunk, probs_batch):
+            pred = format_prediction(txt, float(probs[0]), float(probs[1]))
+            results.append({
+                "text": txt,
+                "sentiment": pred["sentiment"],
+                "score_100": pred["score_100"],
+                "confidence": pred["confidence"],
+                "prob_positif": pred["raw_probs"]["positif"],
+                "prob_negatif": pred["raw_probs"]["negatif"],
+            })
+    return results
+
+
 def _process_batch_sync(
     content: bytes,
     filename: str,
     text_column: Optional[str],
+    max_rows: Optional[int] = None,
 ) -> dict:
     lower_name = filename.lower()
 
@@ -205,6 +249,11 @@ def _process_batch_sync(
             detail=f'Kolom "{selected_col}" tidak berisi teks yang dapat dianalisis.',
         )
 
+    total_in_file = len(valid_texts)
+    truncated = bool(max_rows and max_rows > 0 and total_in_file > max_rows)
+    if truncated and max_rows is not None:
+        valid_texts = valid_texts[:max_rows]
+
     batch_size = 32
     results = []
     pos_texts: List[str] = []
@@ -254,7 +303,7 @@ def _process_batch_sync(
         "negatif": round((counts["negatif"] / total) * 100, 1),
     }
 
-    return {
+    payload = {
         "filename": filename,
         "text_column": selected_col,
         "columns": columns,
@@ -269,6 +318,11 @@ def _process_batch_sync(
         },
         "results": results,
     }
+    if truncated:
+        payload["notice"] = (
+            f"Menampilkan {total:,} dari {total_in_file:,} baris sesuai batas baris yang dipilih."
+        )
+    return payload
 
 
 @app.get("/")
@@ -301,10 +355,22 @@ def predict_sentiment(data: ReviewInput):
     return format_prediction(text, float(probs[0]), float(probs[1]))
 
 
+@app.post("/predict-batch-texts")
+async def predict_batch_texts(data: BatchTextsInput):
+    if not data.texts:
+        raise HTTPException(status_code=400, detail="Daftar teks tidak boleh kosong.")
+
+    items = await run_in_threadpool(_predict_texts_sync, data.texts)
+    if not items:
+        raise HTTPException(status_code=400, detail="Tidak ada teks valid untuk dianalisis.")
+    return {"results": items}
+
+
 @app.post("/predict-batch")
 async def predict_batch(
     file: UploadFile = File(...),
     text_column: Optional[str] = Form(default=None),
+    max_rows: Optional[int] = Form(default=None),
 ):
     filename = file.filename or "dataset.csv"
     content = await file.read()
@@ -312,4 +378,6 @@ async def predict_batch(
     if not content:
         raise HTTPException(status_code=400, detail="File yang diunggah kosong.")
 
-    return await run_in_threadpool(_process_batch_sync, content, filename, text_column)
+    return await run_in_threadpool(
+        _process_batch_sync, content, filename, text_column, max_rows
+    )
