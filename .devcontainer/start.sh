@@ -46,7 +46,7 @@ fi
 stamp="$HOME/.cache/dramabox/requirements.sha256"
 checksum=$(sha256sum backend/requirements.txt)
 if [[ ! -f "$stamp" || "$(<"$stamp")" != "$checksum" ]] ||
-   ! python -c 'from importlib.util import find_spec; import sys; sys.exit(any(find_spec(m) is None for m in ("torch", "transformers", "uvicorn", "fastapi", "pydantic")))'; then
+   ! python -c 'from importlib.util import find_spec; import sys; required = ("torch", "transformers", "uvicorn", "fastapi", "pydantic", "pandas", "openpyxl", "wordcloud", "PIL"); has_multipart = find_spec("python_multipart") is not None or find_spec("multipart") is not None; sys.exit(any(find_spec(m) is None for m in required) or not has_multipart)'; then
   python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
   python -m pip install -r backend/requirements.txt
   mkdir -p "$(dirname "$stamp")"

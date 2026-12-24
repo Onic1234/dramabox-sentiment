@@ -3,3 +3,8 @@ uvicorn[standard]
 transformers
 torch
 pydantic
+pandas
+openpyxl
+python-multipart
+wordcloud
+pillow

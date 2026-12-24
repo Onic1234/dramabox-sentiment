@@ -1,16 +1,29 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+import base64
+import io
+import re
+from typing import List, Optional
+
+import pandas as pd
 import torch
 import torch.nn.functional as F
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from wordcloud import WordCloud
 
-app = FastAPI(title="SentiOS Dramabox API", version="1.0.0")
+app = FastAPI(title="SentiOS Dramabox API", version="1.1.0")
 
-# Izinkan akses dari Next.js (localhost:3000)
+# Izinkan akses dari Next.js lokal maupun Vercel
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "*"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://dramabox-sentiment-beta.vercel.app",
+        "*",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -18,6 +31,25 @@ app.add_middleware(
 
 MODEL_ID = "Onic17/xlmr-dramabox-sentiment"
 THRESHOLD = 0.75  # Probabilitas di bawah 75% otomatis masuk Netral
+
+STOPWORDS_ID_EN = {
+    "yang", "dan", "di", "ke", "dari", "ini", "itu", "nya", "aja", "saja",
+    "banget", "bgt", "juga", "untuk", "dengan", "dgn", "yg", "saya", "aku",
+    "kamu", "kita", "mereka", "tidak", "tak", "gak", "ga", "gk", "nggak",
+    "bukan", "ada", "bisa", "udah", "sudah", "belum", "lagi", "kalau", "kalo",
+    "karna", "karena", "tapi", "tetapi", "namun", "atau", "sama", "pada",
+    "dalam", "buat", "jadi", "harus", "akan", "mau", "sih", "deh", "dong",
+    "kok", "kan", "loh", "lah", "nih", "tuh", "yah", "ya",
+    "the", "and", "is", "are", "was", "were", "to", "of", "in", "a", "an",
+    "for", "on", "with", "this", "that", "it", "be", "as", "at", "by", "or",
+    "but", "not", "very", "so", "too", "my", "me", "i", "you", "they", "we",
+    "app", "aplikasi", "aplikasinya", "drama", "dramanya", "dramabox", "nonton",
+}
+
+CANDIDATE_TEXT_COLS = [
+    "text", "teks", "ulasan", "review", "komentar", "comment",
+    "content", "pesan", "isi", "deskripsi", "message",
+]
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Loading model {MODEL_ID} on {device}...")
@@ -33,12 +65,218 @@ class ReviewInput(BaseModel):
     text: str
 
 
+def format_prediction(text: str, prob_neg: float, prob_pos: float) -> dict:
+    raw_neu = 1.0 - abs(prob_pos - prob_neg)
+    total = prob_pos + prob_neg + raw_neu
+    pct_pos = round((prob_pos / total) * 100, 1)
+    pct_neg = round((prob_neg / total) * 100, 1)
+    pct_neu = round(100.0 - pct_pos - pct_neg, 1)
+
+    if prob_pos >= THRESHOLD:
+        sentiment = "Positif"
+        confidence = round(prob_pos * 100, 1)
+    elif prob_neg >= THRESHOLD:
+        sentiment = "Negatif"
+        confidence = round(prob_neg * 100, 1)
+    else:
+        sentiment = "Netral"
+        confidence = round(raw_neu * 100, 1)
+
+    return {
+        "text": text,
+        "sentiment": sentiment,
+        "score_100": round(prob_pos * 100),
+        "polarity": round(prob_pos - prob_neg, 2),
+        "confidence": confidence,
+        "scores": {
+            "positif": pct_pos,
+            "netral": pct_neu,
+            "negatif": pct_neg,
+        },
+        "raw_probs": {
+            "negatif": round(prob_neg * 100, 2),
+            "positif": round(prob_pos * 100, 2),
+        },
+    }
+
+
+def generate_wordcloud_base64(texts: List[str], colormap: str) -> Optional[str]:
+    cleaned_parts = []
+    for t in texts:
+        t = re.sub(r"http\S+|www\.\S+", " ", str(t).lower())
+        t = re.sub(r"[^a-z\s]", " ", t)
+        cleaned_parts.append(t)
+
+    combined = " ".join(cleaned_parts)
+    tokens = [w for w in combined.split() if len(w) > 2 and w not in STOPWORDS_ID_EN]
+    if len(tokens) < 2:
+        return None
+
+    try:
+        wc = WordCloud(
+            width=800,
+            height=400,
+            background_color="#F6F2FF",
+            colormap=colormap,
+            stopwords=STOPWORDS_ID_EN,
+            max_words=60,
+            collocations=False,
+        ).generate(" ".join(tokens))
+
+        buf = io.BytesIO()
+        wc.to_image().save(buf, format="PNG")
+        encoded = base64.b64encode(buf.getvalue()).decode("utf-8")
+        return f"data:image/png;base64,{encoded}"
+    except Exception as exc:
+        print(f"WordCloud generation skipped ({colormap}): {exc}")
+        return None
+
+
+def _read_csv_flexible(content: bytes) -> pd.DataFrame:
+    last_exc: Optional[Exception] = None
+    for encoding in ("utf-8-sig", "utf-8", "latin-1"):
+        try:
+            df = pd.read_csv(io.BytesIO(content), encoding=encoding, sep=None, engine="python")
+            return df
+        except Exception as exc:
+            last_exc = exc
+            try:
+                return pd.read_csv(io.BytesIO(content), encoding=encoding)
+            except Exception as fallback_exc:
+                last_exc = fallback_exc
+    raise last_exc or ValueError("File CSV tidak dapat dibaca.")
+
+
+def _process_batch_sync(
+    content: bytes,
+    filename: str,
+    text_column: Optional[str],
+) -> dict:
+    lower_name = filename.lower()
+
+    try:
+        if lower_name.endswith(".csv"):
+            df = _read_csv_flexible(content)
+        elif lower_name.endswith(".xlsx"):
+            df = pd.read_excel(io.BytesIO(content), engine="openpyxl")
+        elif lower_name.endswith(".xls"):
+            try:
+                df = pd.read_excel(io.BytesIO(content))
+            except ImportError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Format Excel lama (.xls) tidak didukung di server. Simpan ulang file sebagai .xlsx atau .csv.",
+                ) from exc
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Format file tidak didukung. Gunakan file CSV atau Excel (.xlsx / .xls).",
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Gagal membaca file: {exc}") from exc
+
+    if df.empty or len(df.columns) == 0:
+        raise HTTPException(status_code=400, detail="File tidak memiliki data.")
+
+    columns = [str(c) for c in df.columns]
+    df.columns = columns
+
+    selected_col = text_column if text_column in columns else None
+    if not selected_col:
+        for col in columns:
+            if col.strip().lower() in CANDIDATE_TEXT_COLS:
+                selected_col = col
+                break
+    if not selected_col:
+        object_cols = [c for c in columns if df[c].dtype == "object"]
+        selected_col = object_cols[0] if object_cols else columns[0]
+
+    raw_texts = [
+        str(val).strip()
+        for val in df[selected_col].fillna("").tolist()
+    ]
+    valid_texts = [t for t in raw_texts if t]
+
+    if not valid_texts:
+        raise HTTPException(
+            status_code=400,
+            detail=f'Kolom "{selected_col}" tidak berisi teks yang dapat dianalisis.',
+        )
+
+    batch_size = 32
+    results = []
+    pos_texts: List[str] = []
+    neg_texts: List[str] = []
+    counts = {"positif": 0, "netral": 0, "negatif": 0}
+
+    for start in range(0, len(valid_texts), batch_size):
+        chunk = valid_texts[start : start + batch_size]
+        inputs = tokenizer(
+            chunk,
+            return_tensors="pt",
+            truncation=True,
+            max_length=128,
+            padding=True,
+        ).to(device)
+
+        with torch.no_grad():
+            outputs = model(**inputs)
+            probs_batch = F.softmax(outputs.logits, dim=-1).cpu().tolist()
+
+        for offset, (txt, probs) in enumerate(zip(chunk, probs_batch)):
+            pred = format_prediction(txt, float(probs[0]), float(probs[1]))
+            sent = pred["sentiment"]
+            if sent == "Positif":
+                counts["positif"] += 1
+                pos_texts.append(txt)
+            elif sent == "Negatif":
+                counts["negatif"] += 1
+                neg_texts.append(txt)
+            else:
+                counts["netral"] += 1
+
+            results.append({
+                "index": start + offset + 1,
+                "text": txt,
+                "sentiment": sent,
+                "score_100": pred["score_100"],
+                "confidence": pred["confidence"],
+                "prob_positif": pred["raw_probs"]["positif"],
+                "prob_negatif": pred["raw_probs"]["negatif"],
+            })
+
+    total = len(results)
+    percentages = {
+        "positif": round((counts["positif"] / total) * 100, 1),
+        "netral": round((counts["netral"] / total) * 100, 1),
+        "negatif": round((counts["negatif"] / total) * 100, 1),
+    }
+
+    return {
+        "filename": filename,
+        "text_column": selected_col,
+        "columns": columns,
+        "total_rows": total,
+        "summary": {
+            "counts": counts,
+            "percentages": percentages,
+        },
+        "wordclouds": {
+            "positif": generate_wordcloud_base64(pos_texts, "YlGn"),
+            "negatif": generate_wordcloud_base64(neg_texts, "Reds"),
+        },
+        "results": results,
+    }
+
+
 @app.get("/")
 def health_check():
     return {
         "status": "ready",
         "model": MODEL_ID,
-        "device": str(device)
+        "device": str(device),
     }
 
 
@@ -53,53 +291,25 @@ def predict_sentiment(data: ReviewInput):
         return_tensors="pt",
         truncation=True,
         max_length=128,
-        padding=True
+        padding=True,
     ).to(device)
 
     with torch.no_grad():
         outputs = model(**inputs)
         probs = F.softmax(outputs.logits, dim=-1)[0]
 
-    prob_neg = float(probs[0])
-    prob_pos = float(probs[1])
+    return format_prediction(text, float(probs[0]), float(probs[1]))
 
-    # Hitung skor Netral berdasarkan seberapa dekat prob_pos & prob_neg (maksimal saat 50/50)
-    raw_neu = 1.0 - abs(prob_pos - prob_neg)
 
-    # Normalisasi 3 bar (Positif, Netral, Negatif) agar totalnya 100%
-    total = prob_pos + prob_neg + raw_neu
-    pct_pos = round((prob_pos / total) * 100, 1)
-    pct_neg = round((prob_neg / total) * 100, 1)
-    pct_neu = round(100.0 - pct_pos - pct_neg, 1)
+@app.post("/predict-batch")
+async def predict_batch(
+    file: UploadFile = File(...),
+    text_column: Optional[str] = Form(default=None),
+):
+    filename = file.filename or "dataset.csv"
+    content = await file.read()
 
-    # Tentukan label akhir dengan confidence threshold
-    if prob_pos >= THRESHOLD:
-        sentiment = "Positif"
-        confidence = round(prob_pos * 100, 1)
-    elif prob_neg >= THRESHOLD:
-        sentiment = "Negatif"
-        confidence = round(prob_neg * 100, 1)
-    else:
-        sentiment = "Netral"
-        confidence = round(raw_neu * 100, 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="File yang diunggah kosong.")
 
-    # Skor 0-100 & Polaritas -1.00 s/d +1.00 untuk tampilan SCORE_METER.SYS
-    score_100 = round(prob_pos * 100)
-    polarity = round(prob_pos - prob_neg, 2)
-
-    return {
-        "text": text,
-        "sentiment": sentiment,
-        "score_100": score_100,
-        "polarity": polarity,
-        "confidence": confidence,
-        "scores": {
-            "positif": pct_pos,
-            "netral": pct_neu,
-            "negatif": pct_neg,
-        },
-        "raw_probs": {
-            "negatif": round(prob_neg * 100, 2),
-            "positif": round(prob_pos * 100, 2),
-        }
-    }
+    return await run_in_threadpool(_process_batch_sync, content, filename, text_column)
