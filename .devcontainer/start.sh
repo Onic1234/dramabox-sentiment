@@ -1,37 +1,99 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mode="${1:-manual}"
 log=/tmp/dramabox-api.log
 exec >>"$log" 2>&1
-echo "[$(date -Is)] Startup DramaBox (${1:-manual})"
+echo "[$(date -Is)] Startup DramaBox ($mode)"
 trap 'echo "Startup gagal pada baris $LINENO (status $?)."' ERR
 cd "$(dirname "$0")/.."
 
-# Uvicorn mewarisi kunci ini sampai proses berhenti, termasuk saat model dimuat.
-exec 9>/tmp/dramabox-api.lock
-if ! flock -n 9; then
-  echo "Startup atau server DramaBox sudah berjalan."
-  exit 0
-fi
+attach_stamp=/tmp/dramabox-port-attached.stamp
 
 ready() {
   curl -fsS --max-time 2 http://127.0.0.1:8000/ 2>/dev/null |
     grep -Eq '"status"[[:space:]]*:[[:space:]]*"ready"'
 }
 
+is_public_enabled() {
+  [[ -n "${CODESPACE_NAME:-}" &&
+     "$(git config --local --get dramabox.publicCodespace || true)" == "$CODESPACE_NAME" ]]
+}
+
+publish_port_once() {
+  local reason="$1"
+  is_public_enabled || return 0
+  (
+    exec 8>/tmp/dramabox-port.lock
+    flock 8
+    if [[ "$reason" == attach && -f "$attach_stamp" ]]; then
+      exit 0
+    fi
+    if bash .devcontainer/public-port.sh 8>&- 9>&-; then
+      if [[ "$reason" == attach ]]; then
+        printf '%s\n' "$(date -Is)" > "$attach_stamp"
+      fi
+    else
+      echo "Gagal membuka port otomatis ($reason). FastAPI tetap aktif. Cek Ports > 8000 > Port Visibility."
+    fi
+  )
+}
+
+schedule_first_attach_publish() {
+  [[ "$mode" == attach ]] || return 0
+  [[ ! -f "$attach_stamp" ]] || return 0
+  is_public_enabled || return 0
+
+  # Berjalan di latar belakang agar terminal attach tidak tertahan, lalu tunggu port-forward VS Code stabil.
+  nohup bash -c '
+    set -euo pipefail
+    cd "$1"
+    attach_stamp="$2"
+    for ((i=0; i<180; i++)); do
+      if curl -fsS --max-time 2 http://127.0.0.1:8000/ 2>/dev/null |
+         grep -Eq "\"status\"[[:space:]]*:[[:space:]]*\"ready\""; then
+        break
+      fi
+      sleep 1
+    done
+    sleep 6
+    exec 8>/tmp/dramabox-port.lock
+    flock 8
+    if [[ -f "$attach_stamp" ]]; then
+      exit 0
+    fi
+    if bash .devcontainer/public-port.sh 8>&-; then
+      printf "%s\n" "$(date -Is)" > "$attach_stamp"
+      echo "Port 8000 dipastikan Public setelah editor attach pertama."
+    else
+      echo "Gagal membuka port otomatis (attach). FastAPI tetap aktif. Cek Ports > 8000 > Port Visibility."
+    fi
+  ' _ "$PWD" "$attach_stamp" >>"$log" 2>&1 </dev/null 9>&- &
+}
+
 on_ready() {
   echo "FastAPI siap di port 8000."
-  # Jangan ubah pilihan privasi saat editor tersambung kembali.
-  if [[ "$1" == start && -n "${CODESPACE_NAME:-}" &&
-        "$(git config --local --get dramabox.publicCodespace || true)" == "$CODESPACE_NAME" ]]; then
-    bash .devcontainer/public-port.sh 9>&- ||
-      echo "Gagal membuka port otomatis. FastAPI tetap aktif. Cek Ports > 8000 > Port Visibility."
+  if [[ "$1" == start ]]; then
+    publish_port_once start
+  elif [[ "$1" == attach && ! -f "$attach_stamp" ]]; then
+    schedule_first_attach_publish
   fi
 }
 
-if ready; then
-  on_ready "${1:-manual}"
+# Uvicorn mewarisi kunci ini sampai proses berhenti, termasuk saat model dimuat.
+exec 9>/tmp/dramabox-api.lock
+if ! flock -n 9; then
+  echo "Startup atau server DramaBox sudah berjalan."
+  schedule_first_attach_publish
   exit 0
 fi
+
+if ready; then
+  on_ready "$mode"
+  exit 0
+fi
+
+# Bersihkan penanda attach saat memulai sesi uvicorn baru.
+rm -f "$attach_stamp"
 
 # Ikuti upstream branch aktif tanpa merge, rebase, atau menimpa pekerjaan lokal.
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -62,7 +124,7 @@ for ((i=0; i<120; i++)); do
     exit 1
   fi
   if ready; then
-    on_ready "${1:-manual}"
+    on_ready "$mode"
     exit 0
   fi
   sleep 1
